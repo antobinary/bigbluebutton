@@ -388,11 +388,11 @@ The format has to be enabled in the recording steps, not only installed; `bbb-re
 
 #### Recordings archived by their own worker
 
-Added in BigBlueButton 4.0.5. Archiving a meeting's recording moved from `bbb-rap-resque-worker` to a new `bbb-rap-archive-worker` service, so a meeting is archived as soon as it ends instead of waiting for the recordings already being processed. `bbb-rap-resque-worker` still processes and publishes the recordings and keeps meeting events. The upgrade enables the new service and starts it if `bbb-rap-resque-worker` is running; `bbb-conf --status` and `bbb-record --list` show both.
+Added in BigBlueButton 4.0.5. Archiving a meeting's recording moved from `bbb-rap-resque-worker` to a new `bbb-rap-archive-worker` service, so a meeting is archived as soon as it ends instead of waiting for the recordings already being processed. `bbb-rap-resque-worker` still processes and publishes the recordings and keeps meeting events. The upgrade enables the new service and starts it together with `bbb-rap-resque-worker`; `bbb-conf --status` and `bbb-record --list` show both.
 
 Two things follow for servers with customized recording workers:
 
-- A cron job that stops `bbb-rap-resque-worker` to [restrict the processing hours](/administration/customize#change-processing-time) no longer holds back archiving.
+- A cron job that stops `bbb-rap-resque-worker` to [restrict the processing hours](/administration/customize#change-processing-time) no longer holds back archiving. An upgrade of `bbb-record-core` now starts `bbb-rap-resque-worker` when it is stopped, so an upgrade during the stopped hours resumes processing until the next stop.
 - Raise `COUNT` on `bbb-rap-resque-worker` only, as described in [Increase the number of recording workers](/administration/customize#increase-the-number-of-recording-workers). `bbb-rap-archive-worker` must keep a single worker, because two archives of the same meeting must not run at the same time.
 
 #### Prometheus metrics from bbb-graphql-server
@@ -405,6 +405,19 @@ $ curl -s -H "Authorization: Bearer $SECRET" http://127.0.0.1:8085/v1/metrics
 ```
 
 The secret can be changed at any time in that file; restart BigBlueButton afterwards.
+
+The engine is BigBlueButton's build of Hasura (v2.50.7-bbb.3), which adds series for the polls, cohorts, subscribers and database time of each subscription, and for the Postgres connection pools. Its `operation_name` label keeps a value for every operation of the BigBlueButton client, listed in `/usr/share/bbb-graphql-middleware/client-operation-names.txt`, and for at most 500 other names (`HASURA_GRAPHQL_METRICS_OPERATION_NAME_LIMIT`). See [GraphQL server](/administration/monitoring#graphql-server) in the monitoring guide.
+
+#### More Prometheus metrics from bbb-graphql-middleware
+
+Added in BigBlueButton 4.0.5. The metrics bbb-graphql-middleware serves at `http://127.0.0.1:8378/metrics` now also show why connections and operations are refused, why subscriptions end, the reconnections to Hasura, the wait for a subscription's first data, the requests the middleware makes to bbb-web and akka-apps, and the waits in its rate limiters. [GraphQL middleware](/administration/monitoring#graphql-middleware) in the monitoring guide describes each series.
+
+Some series that 4.0.4 already had now count or label differently, which matters for dashboards and alerts built on them:
+
+- The `operationName` label keeps a value for every operation of the BigBlueButton client and for at most 500 other names (`prometheus_operation_name_limit` in `/etc/bigbluebutton/bbb-graphql-middleware.yml`). Any other name is labeled `(other)`, and an operation without a name `(unnamed)`.
+- The `reason` label of `ws_connection_rejected` is the error message id the client receives, such as `too_many_connections` or `meeting_not_found`, instead of the error text. A connection refused at `connection_init`, or closed because none arrived in time, is no longer counted in `ws_connection_accepted` as well.
+- `gql_subscription_total` no longer counts the subscriptions resent to Hasura after a reconnection; `gql_subscription_retransmitted_total` counts those.
+- The `application` label of `bbb_application_reach_latency_milliseconds` only takes the stages the BigBlueButton components add, `end-to-end`, and `other` for any other stage.
 
 #### New administration tool: bbbctl
 
