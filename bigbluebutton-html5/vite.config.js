@@ -75,13 +75,13 @@ function gzipAssetsPlugin() {
       const outDir = outputOptions.dir || path.resolve(__dirname, 'dist');
       const entries = fs.readdirSync(outDir, { recursive: true });
       await Promise.all(entries.map(async (rel) => {
-        if (!/\.(js|css|html|svg)$/i.test(rel)) return;
         if (rel.endsWith('.map') || rel.endsWith('.gz')) return;
         const filePath = path.join(outDir, rel);
         if (!fs.statSync(filePath).isFile()) return;
         const source = fs.readFileSync(filePath);
         if (source.length < 1024) return;
-        fs.writeFileSync(`${filePath}.gz`, zlib.gzipSync(source, { level: 9 }));
+        const gzipped = zlib.gzipSync(source, { level: 9 });
+        if (gzipped.length < source.length * 0.8) fs.writeFileSync(`${filePath}.gz`, gzipped);
       }));
     },
   };
