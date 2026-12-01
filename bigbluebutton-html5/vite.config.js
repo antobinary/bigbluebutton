@@ -197,7 +197,7 @@ export default defineConfig(({ command, mode }) => {
           codeSplitting: !isSafariTarget,
           entryFileNames: isSafariTarget ? 'bundle.safari.js' : 'bundle.[hash:20].js',
           chunkFileNames: 'chunk.[name].[hash].js',
-          assetFileNames: '[name][extname]',
+          assetFileNames: (asset) => (asset.names.includes('style.css') ? '[name][extname]' : '[name].[hash][extname]'),
         },
       },
     },
